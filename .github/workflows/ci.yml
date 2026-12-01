@@ -1,0 +1,147 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Least privilege for the GITHUB_TOKEN; jobs ask for more only if needed.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TERRAFORM_VERSION: "1.10.5"
+  TRIVY_VERSION: "0.58.1"
+  GITLEAKS_VERSION: "8.21.2"
+  SYFT_VERSION: "1.18.1"
+
+jobs:
+  python:
+    name: python (lint + tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -r app/requirements.txt pytest httpx ruff pip-audit
+      - name: Ruff (lint incl. bandit security rules)
+        run: ruff check . && ruff format --check .
+      - name: Unit tests (app, evidence scripts, remediation Lambda)
+        run: pytest
+      - name: Dependency vulnerabilities
+        run: pip-audit -r app/requirements.txt --strict
+
+  terraform:
+    name: terraform (fmt + validate)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+      - name: fmt
+        run: terraform -chdir=terraform fmt -check -recursive
+      - name: init (no backend, no cloud credentials)
+        run: terraform -chdir=terraform init -backend=false -input=false
+      - name: validate
+        run: terraform -chdir=terraform validate
+
+  iac-security:
+    name: checkov (IaC, Dockerfile, workflows)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "checkov>=3.2,<4"
+      - name: Checkov
+        run: checkov --directory . --config-file .checkov.yaml
+
+  secrets:
+    name: gitleaks (secret scan, full history)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks (checksum verified)
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          tarball="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfLO "${base}/${tarball}"
+          curl -sSfLO "${base}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          sha256sum --ignore-missing -c "gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          tar -xzf "${tarball}" gitleaks && sudo mv gitleaks /usr/local/bin/
+      - name: Scan
+        run: gitleaks git --redact --verbose .
+
+  sast:
+    name: semgrep (SAST)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "semgrep>=1.90,<2"
+      - name: Semgrep
+        run: semgrep scan --config p/python --config p/dockerfile --config p/terraform --error --metrics=off
+
+  container:
+    name: container (build, Trivy, SBOM)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [python]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build image
+        run: docker build -t pricing-api:${{ github.sha }} app
+      - name: Install Trivy and Syft (checksum verified)
+        run: |
+          t="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"
+          curl -sSfLO "${t}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -sSfLO "${t}/trivy_${TRIVY_VERSION}_checksums.txt"
+          sha256sum --ignore-missing -c "trivy_${TRIVY_VERSION}_checksums.txt"
+          tar -xzf "trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" trivy && sudo mv trivy /usr/local/bin/
+
+          s="https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}"
+          curl -sSfLO "${s}/syft_${SYFT_VERSION}_linux_amd64.tar.gz"
+          curl -sSfLO "${s}/syft_${SYFT_VERSION}_checksums.txt"
+          sha256sum --ignore-missing -c "syft_${SYFT_VERSION}_checksums.txt"
+          tar -xzf "syft_${SYFT_VERSION}_linux_amd64.tar.gz" syft && sudo mv syft /usr/local/bin/
+      - name: Trivy - block CRITICAL CVEs that have a fix
+        run: trivy image --exit-code 1 --severity CRITICAL --ignore-unfixed --no-progress pricing-api:${{ github.sha }}
+      - name: Trivy - report HIGH (non-blocking)
+        run: trivy image --exit-code 0 --severity HIGH --ignore-unfixed --no-progress pricing-api:${{ github.sha }}
+      - name: SBOM (SPDX)
+        run: syft pricing-api:${{ github.sha }} -o spdx-json=sbom.spdx.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: sbom.spdx.json
+          retention-days: 30

@@ -1,0 +1,32 @@
+# Checkov configuration.
+# Every skipped check has a written reason: an accepted risk is a decision,
+# not an omission (ISO 27001 6.1.3 risk treatment).
+framework:
+  - terraform
+  - dockerfile
+  - github_actions
+  - secrets
+skip-path:
+  - terraform/modules/auto-remediation/.build
+compact: true
+quiet: true
+skip-check:
+  # Audit bucket is the log sink. Server access logs would need a second bucket;
+  # access to it is already recorded by CloudTrail and restricted by bucket policy.
+  - CKV_AWS_18
+  # Single-region demo. Object Lock + versioning protect integrity; CRR is a
+  # cost/residency decision to take with the business (EU-only data).
+  - CKV_AWS_144
+  # No consumer for S3 event notifications on the audit bucket.
+  - CKV2_AWS_62
+  # CloudTrail -> CloudWatch Logs not used: trail is forwarded to Datadog,
+  # where the security monitors live (modules/datadog-monitors).
+  - CKV2_AWS_10
+  # Trail delivery notifications are not needed; tampering is alerted in Datadog.
+  - CKV_AWS_252
+  # Remediation Lambda only calls IAM and SNS public APIs; a VPC adds NAT cost
+  # and no isolation benefit here.
+  - CKV_AWS_117
+  # Lambda code signing: accepted risk for the demo, tracked as a follow-up
+  # (would use AWS Signer + signing profile in CI).
+  - CKV_AWS_272

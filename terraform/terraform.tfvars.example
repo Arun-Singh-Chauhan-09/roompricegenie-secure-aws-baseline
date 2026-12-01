@@ -1,0 +1,11 @@
+project              = "rpg-sec"
+environment          = "staging"
+aws_region           = "eu-central-1"
+security_alert_email = "security@example.com"
+github_repository    = "Arun-Singh-Chauhan-09/roompricegenie-secure-aws-baseline"
+
+cloudflare_zone_id = "<zone-id>"
+api_hostname       = "api"
+api_origin         = "<alb-dns-name>"
+
+datadog_notify = "@slack-security-alerts"
