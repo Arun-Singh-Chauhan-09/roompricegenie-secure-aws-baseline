@@ -12,7 +12,7 @@ terraform {
     }
     cloudflare = {
       source  = "cloudflare/cloudflare"
-      version = "~> 4.48"
+      version = "~> 5.29"
     }
     datadog = {
       source  = "DataDog/datadog"
