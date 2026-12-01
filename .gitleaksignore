@@ -1,0 +1,4 @@
+# Reviewed false positives (fake AKIA-format test fixtures in the first commit;
+# the fixtures are now built at runtime). Never add a real credential here.
+979b3861250d10ae6a0a211d6b73ad28613adaaf:lambda/disable_access_key/tests/test_handler.py:aws-access-token:8
+979b3861250d10ae6a0a211d6b73ad28613adaaf:lambda/disable_access_key/tests/test_handler.py:aws-access-token:99

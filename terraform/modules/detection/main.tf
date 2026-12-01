@@ -4,6 +4,7 @@
 
 # ----------------------------- GuardDuty ----------------------------------
 resource "aws_guardduty_detector" "this" {
+  #checkov:skip=CKV2_AWS_3:Single-account baseline; org-wide GuardDuty needs AWS Organizations (see README trade-offs)
   enable                       = true
   finding_publishing_frequency = "FIFTEEN_MINUTES"
 }
