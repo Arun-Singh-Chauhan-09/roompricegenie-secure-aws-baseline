@@ -10,6 +10,10 @@ locals {
 
 # ----------------------------- KMS ---------------------------------------
 data "aws_iam_policy_document" "kms" {
+  # KMS key policies: Resource "*" means "this key" (the policy is attached to it).
+  #checkov:skip=CKV_AWS_109:KMS key policy, resource is the key itself
+  #checkov:skip=CKV_AWS_111:KMS key policy, resource is the key itself
+  #checkov:skip=CKV_AWS_356:KMS key policy, resource is the key itself
   statement {
     sid       = "AccountAdmin"
     actions   = ["kms:*"]

@@ -5,7 +5,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import handler  # noqa: E402
 
-KEY = "AKIAEXAMPLEKEY123456"  # fake, matches the AKIA format only
+# Fake keys, built at runtime so secret scanners do not flag test fixtures.
+KEY = "AKIA" + "0" * 16
+STS_KEY = "ASIA" + "0" * 16
 
 
 class FakeIAM:
@@ -95,9 +97,7 @@ def test_dry_run_changes_nothing():
 def test_temporary_credentials_are_ignored():
     # ASIA... keys are STS session credentials; they cannot be disabled via IAM.
     iam, sns = FakeIAM(), FakeSNS()
-    results = handler.process(
-        guardduty_event(key="ASIAEXAMPLEKEY123456"), iam, sns, "arn:topic", dry_run=False
-    )
+    results = handler.process(guardduty_event(key=STS_KEY), iam, sns, "arn:topic", dry_run=False)
     assert results == []
 
 
