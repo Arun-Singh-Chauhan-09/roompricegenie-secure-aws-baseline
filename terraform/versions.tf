@@ -16,7 +16,7 @@ terraform {
     }
     datadog = {
       source  = "DataDog/datadog"
-      version = "~> 3.50"
+      version = "~> 4.32"
     }
   }
 
