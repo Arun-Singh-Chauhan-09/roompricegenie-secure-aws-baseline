@@ -1,0 +1,22 @@
+[project]
+name = "roompricegenie-secure-aws-baseline"
+version = "0.1.0"
+description = "Proof-of-work: secure AWS baseline with ISO 27001 evidence automation"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F/W basics, I imports, B bugbear, UP pyupgrade, S bandit security rules
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+ignore = ["E402"] # tests add src dirs to sys.path before importing
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "S105", "S106"] # asserts and fake test credentials
+"app/src/pricing_api/main.py" = ["S104"]  # binds 0.0.0.0 inside the container only
+
+[tool.pytest.ini_options]
+testpaths = ["app/tests", "scripts/tests", "lambda/disable_access_key/tests"]
+addopts = "-q --import-mode=importlib"

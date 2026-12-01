@@ -1,0 +1,9 @@
+{
+  "source": "aws.health",
+  "detail-type": "AWS Health Event",
+  "detail": {
+    "eventTypeCode": "AWS_RISK_CREDENTIALS_EXPOSED",
+    "eventArn": "arn:aws:health:global::event/RISK/AWS_RISK_CREDENTIALS_EXPOSED/drill-01",
+    "affectedEntities": [{ "entityValue": "REPLACE_WITH_KEY_ID" }]
+  }
+}

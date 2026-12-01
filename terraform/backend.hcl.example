@@ -1,0 +1,7 @@
+# Copy to backend.hcl (git-ignored) and fill in.
+bucket       = "rpg-tfstate-<account-id>-eu-central-1"
+key          = "security-baseline/terraform.tfstate"
+region       = "eu-central-1"
+encrypt      = true
+kms_key_id   = "alias/rpg-tfstate"
+use_lockfile = true # S3-native state locking (Terraform >= 1.10)
